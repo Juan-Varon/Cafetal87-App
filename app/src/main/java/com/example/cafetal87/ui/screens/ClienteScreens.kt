@@ -39,6 +39,7 @@ import com.example.cafetal87.data.CATEGORIA_COMIDA
 import com.example.cafetal87.data.Leche
 import com.example.cafetal87.data.Tamano
 import com.example.cafetal87.data.local.Usuario
+import com.example.cafetal87.ui.components.TarjetaAgitar
 import com.example.cafetal87.ui.components.ControlCantidad
 import com.example.cafetal87.ui.components.EmojiCirculo
 import com.example.cafetal87.ui.components.SelectorOpciones
@@ -61,6 +62,7 @@ fun PantallaInicio(
     pedidoVm: PedidoViewModel,
     onIrAlMenu: () -> Unit
 ) {
+    val catalogo by menuVm.productos.collectAsState()
     val clima by menuVm.clima.collectAsState()
     LaunchedEffect(Unit) { menuVm.consultarClima() }
     val favoritos by menuVm.favoritos.collectAsState()
@@ -72,6 +74,7 @@ fun PantallaInicio(
     ) {
         item { Banner(usuario.nombre.substringBefore(" "), onIrAlMenu) }
         item { TarjetaClima(clima, menuVm::consultarClima, onIrAlMenu) }
+        item { TarjetaAgitar(catalogo, onIrAlMenu) }
         item { TituloSeccion("Tus favoritos ♥") }
         if (favoritos.isEmpty()) {
             item {
