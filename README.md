@@ -1,74 +1,37 @@
 # Cafetal87 ☕
+Aplicación Android académica para gestionar el catálogo y los pedidos de una cafetería. Desarrollada en Kotlin con Jetpack Compose y Material 3.
 
-## Primer Corte
-## Descripción del negocio
-**Cafetal87** es una cafetería de café colombiano que ofrece bebidas calientes (tinto, americano, capuchino, chocolate) y comida ligera (croissant, pan de bono, tortas y sándwiches).
+## Funcionalidades
+- Cliente: menú, búsqueda, favoritos individuales, carrito, personalización de bebidas e historial de pedidos.
+- Empleado: CRUD de productos, disponibilidad, fotografías y gestión de estados de pedidos.
+- Room: usuarios, productos, favoritos, pedidos y detalles; migración de versión 1 a 2 para fotografías.
+- Agita y descubre: recomendación de un producto disponible mediante acelerómetro.
 
-## Objetivo de la aplicación
-Permitir que el cliente consulte el menú, marque sus productos favoritos, arme su pedido, personalice sus bebidas y vea el total a pagar antes de confirmar.
+## Arquitectura
+MVVM: Compose → ViewModel (StateFlow) → Repository → Room/SQLite y Retrofit (OkHttp/Gson). Navigation Compose separa las pantallas por rol.
 
-## Tecnologías
-- Kotlin
-- Jetpack Compose
-- Material 3 (tema personalizado con `Color.kt`, `Theme.kt` y `Type.kt`)
-- Navigation Compose
+## APIs
+- MockAPI: `https://6b1205b0346a7b14ea749d2d.mockapi.io/api/v1/productos`. GET lista, POST crea, PUT /{id} actualiza, DELETE /{id} elimina. Room conserva una copia local del catálogo.
+- Open-Meteo: `https://api.open-meteo.com/v1/forecast?latitude=4.81&longitude=-75.69&current=temperature_2m,weather_code&timezone=America%2FBogota`. Consulta del clima de Pereira para recomendar bebidas; estados de carga, ausencia de datos, error y reintento.
 
-## Pantallas implementadas
-1. **Inicio:** banner de bienvenida con la identidad de la cafetería y la lista de productos favoritos.
-2. **Menú:** lista dinámica (LazyColumn) de productos generada desde una colección, con botones de cantidad y favorito.
-3. **Mi pedido:** resumen de los productos seleccionados, personalización de bebidas, total y confirmación del pedido.
+## Usuarios de demostración
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Cliente | cliente@cafetal87.com | cliente123 |
+| Empleado | empleado@cafetal87.com | empleado123 |
 
-La navegación entre pantallas se hace con `NavController` y `NavHost`, y una barra de navegación inferior.
+## Instalación
+Abrir el proyecto en Android Studio, sincronizar Gradle y ejecutar en Android API 24 o superior. Para generar el APK en Windows: `./gradlew.bat assembleDebug`. El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. Requiere Internet para las APIs.
 
-## Funcionalidades interactivas
-1. **Aumentar y disminuir cantidades (trabajada en clase):** los botones `+` y `-` de cada producto cambian la cantidad, y las cantidades seleccionadas se muestran en la pantalla Mi pedido y en el contador de la barra inferior.
-2. **Favoritos (nueva):** el corazón de cada producto lo marca o desmarca como favorito, y los favoritos se consultan en la pantalla Inicio.
-3. **Personalizar bebida (nueva):** en Mi pedido, cada bebida permite elegir tamaño (pequeño, mediano, grande) y tipo de leche (entera, sin lactosa, almendra). El precio, el subtotal y el total se actualizan automáticamente.
+## Pruebas
+1. Empleado: actualizar catálogo; crear un producto de prueba, editarlo y eliminarlo. Verificar cada cambio en MockAPI.
+2. Cliente: consultar clima, actualizar y probar reintento sin conexión y con conexión recuperada.
+3. Empleado: tomar foto de un producto, confirmar, consultar desde el menú del cliente y reiniciar la app. La ruta se conserva en Room y el JPG en almacenamiento interno mediante FileProvider y TakePicture. Se usa la cámara del sistema, sin solicitar acceso directo al hardware.
+4. Cliente: abrir Inicio y agitar el teléfono para recomendar un producto. SensorManager verifica disponibilidad y registra/libera el listener según el ciclo de vida. Umbral aproximado 2g, histéresis 1.3g e intervalo mínimo 1.5 s.
+5. En emulador, con ADB disponible: `adb emu sensor set acceleration 0:0:9.81`, luego `adb emu sensor set acceleration 30:0:0`, y volver al reposo. Esperar dos segundos entre sacudidas.
+6. Registrar otro cliente, verificar aislamiento de favoritos y pedidos, cambio de sesión, validaciones, envíos duplicados y persistencia sin red.
 
-## Capturas de pantalla
-<p align="center">
-  <img src="capturas/inicio.png" width="250" alt="Pantalla de inicio">
-  <img src="capturas/menu.png" width="250" alt="Pantalla de menú">
-  <img src="capturas/pedido.png" width="250" alt="Pantalla de mi pedido">
-</p>
+## Estado y limitaciones
+CRUD, consulta meteorológica, captura y persistencia de fotos y recomendación por acelerómetro fueron comprobados por el desarrollador en el emulador. La batería integral de robustez y las pruebas en teléfono físico están pendientes. Las fotos, usuarios y pedidos son locales al dispositivo; MockAPI es un backend de demostración sin autenticación de producción. No es una aplicación lista para producción.
 
-## Cómo ejecutar el proyecto
-1. Clona el repositorio: `git clone <URL-DEL-REPOSITORIO>`
-2. Abre la carpeta en Android Studio (**File > Open**).
-3. Espera a que Gradle termine de sincronizar.
-4. Selecciona un emulador (por ejemplo, Pixel 6) o un dispositivo Android.
-5. Pulsa **Run** (▶).
-
-
-## Segundo corte: MVVM, Room y roles
-
-Cafetal87 evolucionó, ahora se actualizó con arquitectura MVVM y almacenamiento local con Room. Los datos se conservan al cerrar y volver a abrir la aplicación.
-
-### Cuentas de prueba (ya registradas)
-- **Empleado:** empleado@cafetal87.com / empleado123
-- **Cliente:** cliente@cafetal87.com / cliente123
-- Para registrar un nuevo empleado se pide el código: **CAFE87**
-
-### Funcionalidades nuevas y cómo probarlas
-
-1. **Registro de usuarios (cliente o empleado).** En el inicio de sesión pulsar "Regístrate", llenar nombre, correo, contraseña y confirmación, y elegir Cliente o Empleado (el empleado requiere el código CAFE87). Probar las validaciones: campos vacíos, correo inválido, contraseña corta, contraseñas distintas y correo repetido.
-2. **Registro de productos (empleado).** Iniciar sesión como empleado > Productos > "Agregar producto" > llenar nombre, precio y categoría > "Registrar producto". Aparece en la lista y en el menú del cliente.
-3. **Edición de productos (empleado).** Productos > "Editar" en un producto > cambiar el precio > "Guardar cambios". Verificar el nuevo precio en el menú del cliente.
-4. **Eliminación y cambio de estado.** Como empleado: Productos > "Eliminar" (con confirmación) o el interruptor para marcar un producto como agotado. En Pedidos, cambiar el estado de un pedido (Pendiente, Preparando, Entregado).
-5. **Consulta del historial de pedidos.** Como cliente: Menú > agregar productos (con + y -) > Mi pedido > elegir tamaño y leche > "Confirmar pedido" > "Mis pedidos". El empleado ve todos los pedidos en la pestaña Pedidos, con el total vendido y un filtro por estado.
-6. **Búsqueda y filtro (complementaria).** En Menú, escribir en el buscador y elegir la categoría Bebidas o Comida.
-7. **Favoritos por usuario guardados en Room.** Tocar el corazón de un producto; aparece en Inicio y se conserva al reiniciar. Cada usuario tiene sus propios favoritos: al cerrar sesión y entrar con otra cuenta, los favoritos son distintos.
-
-### Prueba de persistencia
-Registrar un producto o confirmar un pedido, cerrar la app por completo (quitarla de recientes), abrirla de nuevo e iniciar sesión: los datos siguen ahí.
-
-### Arquitectura
-- `data/local`: entidades (Usuario, Producto, Pedido, DetallePedido, Favorito), DAOs y base de datos Room.
-- `data`: Repository.
-- `viewmodel`: AuthViewModel, MenuViewModel, PedidoViewModel y AdminViewModel con StateFlow.
-- `ui`: pantallas y componentes en Jetpack Compose, y `navigation` con Navigation Compose.
-
-
-
-## Autor
-Juan Manuel Varon Duque- Universidad Tecnológica de Pereira - Asignatura Aplicativos Móviles
+Proyecto académico — Universidad Tecnológica de Pereira.
