@@ -10,9 +10,38 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 // Gestión para el empleado: CRUD de productos, pedidos de todos los clientes y estadísticas
 class AdminViewModel(private val repo: CafeteriaRepository) : ViewModel() {
+
+    private val _ocupado = MutableStateFlow(false)
+    val ocupado = _ocupado.asStateFlow()
+    private val _errorRed = MutableStateFlow<String?>(null)
+    val errorRed = _errorRed.asStateFlow()
+
+    private fun ejecutarRed(accion: suspend () -> Unit) {
+        if (_ocupado.value) return
+        _ocupado.value = true
+        _errorRed.value = null
+        viewModelScope.launch {
+            try {
+                accion()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorRed.value = "No se pudo completar la operación. Verifica Internet y actualiza el catálogo antes de reintentar."
+            } finally {
+                _ocupado.value = false
+            }
+        }
+    }
+
+    fun sincronizar() = ejecutarRed { repo.sincronizarProductos() }
+
+    fun cargarCatalogoInicial() = ejecutarRed { repo.cargarCatalogoInicial() }
 
     val productos: StateFlow<List<Producto>> = repo.observarProductos()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -40,7 +69,8 @@ class AdminViewModel(private val repo: CafeteriaRepository) : ViewModel() {
         if (precio == null || precio <= 0) return "Ingresa un precio válido mayor a 0"
 
         val emojiFinal = emoji.trim().ifEmpty { "☕" }
-        viewModelScope.launch {
+        if (_ocupado.value) return "Espera a que termine la operación"
+        ejecutarRed {
             if (existente == null) {
                 repo.insertarProducto(
                     Producto(
@@ -70,11 +100,11 @@ class AdminViewModel(private val repo: CafeteriaRepository) : ViewModel() {
     }
 
     fun eliminarProducto(producto: Producto) {
-        viewModelScope.launch { repo.eliminarProducto(producto) }
+        ejecutarRed { repo.eliminarProducto(producto) }
     }
 
     fun alternarDisponible(producto: Producto) {
-        viewModelScope.launch {
+        ejecutarRed {
             repo.actualizarProducto(producto.copy(disponible = !producto.disponible))
         }
     }
@@ -83,3 +113,4 @@ class AdminViewModel(private val repo: CafeteriaRepository) : ViewModel() {
         viewModelScope.launch { repo.cambiarEstadoPedido(idPedido, estado) }
     }
 }
+

@@ -22,6 +22,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,6 +128,9 @@ private fun Banner(nombre: String, onIrAlMenu: () -> Unit) {
 // ---------------------------------------------------------------
 @Composable
 fun PantallaMenu(menuVm: MenuViewModel, pedidoVm: PedidoViewModel) {
+    val ocupado by menuVm.ocupado.collectAsState()
+    val errorRed by menuVm.errorRed.collectAsState()
+    LaunchedEffect(Unit) { menuVm.sincronizar() }
     val productos by menuVm.productosFiltrados.collectAsState()
     val busqueda by menuVm.busqueda.collectAsState()
     val categoria by menuVm.categoria.collectAsState()
@@ -137,6 +142,11 @@ fun PantallaMenu(menuVm: MenuViewModel, pedidoVm: PedidoViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { TituloSeccion("Nuestro menú") }
+        item {
+            if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            errorRed?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { menuVm.sincronizar() }, enabled = !ocupado) { Text("Actualizar menú") }
+        }
         item {
             OutlinedTextField(
                 value = busqueda,
@@ -347,3 +357,4 @@ fun PantallaMisPedidos(usuario: Usuario, pedidoVm: PedidoViewModel) {
         }
     }
 }
+

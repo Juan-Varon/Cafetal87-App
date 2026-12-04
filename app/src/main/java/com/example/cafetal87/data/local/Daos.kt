@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -23,6 +24,15 @@ interface UsuarioDao {
 
 @Dao
 interface ProductoDao {
+    @Query("SELECT * FROM productos")
+    suspend fun listar(): List<Producto>
+
+    @Upsert
+    suspend fun guardarRemoto(producto: Producto)
+
+    @Query("DELETE FROM productos WHERE id = :id")
+    suspend fun eliminarPorId(id: Int)
+
     @Query("SELECT * FROM productos ORDER BY categoria, nombre")
     fun observarTodos(): Flow<List<Producto>>
 
@@ -80,3 +90,4 @@ abstract class PedidoDao {
         insertarDetalles(detalles.map { it.copy(pedidoId = idPedido) })
     }
 }
+

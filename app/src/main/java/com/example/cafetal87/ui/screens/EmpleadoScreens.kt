@@ -25,6 +25,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,6 +118,9 @@ fun PantallaProductosAdmin(
     onEditar: (Int) -> Unit
 ) {
     val productos by vm.productos.collectAsState()
+    val ocupado by vm.ocupado.collectAsState()
+    val errorRed by vm.errorRed.collectAsState()
+    LaunchedEffect(Unit) { vm.sincronizar() }
     var porEliminar by remember { mutableStateOf<Producto?>(null) }
 
     LazyColumn(
@@ -124,7 +129,13 @@ fun PantallaProductosAdmin(
     ) {
         item { TituloSeccion("Administrar productos") }
         item {
-            Button(onClick = onNuevo, modifier = Modifier.fillMaxWidth()) {
+            if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            errorRed?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            OutlinedButton(onClick = { vm.sincronizar() }, enabled = !ocupado) { Text("Actualizar catálogo") }
+            OutlinedButton(onClick = { vm.cargarCatalogoInicial() }, enabled = !ocupado) { Text("Cargar productos de demostración") }
+        }
+        item {
+            Button(onClick = onNuevo, enabled = !ocupado, modifier = Modifier.fillMaxWidth()) {
                 Text("Agregar producto")
             }
         }
@@ -156,12 +167,13 @@ fun PantallaProductosAdmin(
                             }
                             Switch(
                                 checked = producto.disponible,
+                                enabled = !ocupado,
                                 onCheckedChange = { vm.alternarDisponible(producto) }
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { onEditar(producto.id) }) { Text("Editar") }
-                            TextButton(onClick = { porEliminar = producto }) {
+                            TextButton(onClick = { onEditar(producto.id) }, enabled = !ocupado) { Text("Editar") }
+                            TextButton(onClick = { porEliminar = producto }, enabled = !ocupado) {
                                 Text("Eliminar", color = MaterialTheme.colorScheme.error)
                             }
                         }
@@ -202,6 +214,8 @@ fun PantallaFormularioProducto(
     onTerminar: () -> Unit
 ) {
     val productos by vm.productos.collectAsState()
+    val ocupado by vm.ocupado.collectAsState()
+    val errorRed by vm.errorRed.collectAsState()
     val esEdicion = productoId != 0
     val existente = productos.firstOrNull { it.id == productoId }
 
@@ -266,6 +280,8 @@ fun PantallaFormularioProducto(
             Switch(checked = disponible, onCheckedChange = { disponible = it })
         }
 
+        if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        errorRed?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val mensaje = error
         if (mensaje != null) {
             Text(mensaje, color = MaterialTheme.colorScheme.error)
@@ -284,13 +300,14 @@ fun PantallaFormularioProducto(
                     alGuardar = onTerminar
                 )
             },
-            enabled = !esEdicion || existente != null,
+            enabled = !ocupado && (!esEdicion || existente != null),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(if (esEdicion) "Guardar cambios" else "Registrar producto")
         }
-        OutlinedButton(onClick = onTerminar, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onTerminar, enabled = !ocupado, modifier = Modifier.fillMaxWidth()) {
             Text("Cancelar")
         }
     }
 }
+

@@ -15,10 +15,35 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 // Catálogo para el cliente: lista, búsqueda, filtro por categoría y favoritos (por usuario)
 @OptIn(ExperimentalCoroutinesApi::class)
 class MenuViewModel(private val repo: CafeteriaRepository) : ViewModel() {
+
+    private val _ocupado = MutableStateFlow(false)
+    val ocupado = _ocupado.asStateFlow()
+    private val _errorRed = MutableStateFlow<String?>(null)
+    val errorRed = _errorRed.asStateFlow()
+
+    private fun ejecutarRed(accion: suspend () -> Unit) {
+        if (_ocupado.value) return
+        _ocupado.value = true
+        _errorRed.value = null
+        viewModelScope.launch {
+            try {
+                accion()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorRed.value = "No se pudo completar la operación. Verifica Internet y actualiza el catálogo antes de reintentar."
+            } finally {
+                _ocupado.value = false
+            }
+        }
+    }
+
+    fun sincronizar() = ejecutarRed { repo.sincronizarProductos() }
 
     val productos: StateFlow<List<Producto>> = repo.observarProductos()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -71,3 +96,4 @@ class MenuViewModel(private val repo: CafeteriaRepository) : ViewModel() {
         }
     }
 }
+

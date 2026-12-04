@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Carga los usuarios y productos iniciales en Room (solo si la base está vacía)
+        // Carga los usuarios iniciales en Room; el catálogo se sincroniza desde las pantallas
         val repo = CafeteriaRepository.obtener(applicationContext)
         lifecycleScope.launch { repo.sembrarDatosIniciales() }
 
@@ -24,3 +24,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+

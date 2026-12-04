@@ -1,6 +1,11 @@
 package com.example.cafetal87.data
 
 import android.content.Context
+import androidx.room.withTransaction
+import com.example.cafetal87.data.remote.RetrofitClient
+import com.example.cafetal87.data.remote.aRequest
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.example.cafetal87.data.local.AppDatabase
 import com.example.cafetal87.data.local.DetallePedido
 import com.example.cafetal87.data.local.Favorito
@@ -11,7 +16,7 @@ import com.example.cafetal87.data.local.Usuario
 import kotlinx.coroutines.flow.Flow
 
 // Repository: único punto de acceso a los datos. Los ViewModel no conocen Room directamente.
-class CafeteriaRepository(db: AppDatabase) {
+class CafeteriaRepository(private val db: AppDatabase) {
     private val usuarioDao = db.usuarioDao()
     private val productoDao = db.productoDao()
     private val pedidoDao = db.pedidoDao()
@@ -27,16 +32,49 @@ class CafeteriaRepository(db: AppDatabase) {
     // ---------- Productos (CRUD) ----------
     fun observarProductos(): Flow<List<Producto>> = productoDao.observarTodos()
 
-    suspend fun insertarProducto(producto: Producto) {
-        productoDao.insertar(producto)
+    private val api = RetrofitClient.productosApi
+    private val mutex = Mutex()
+
+    private suspend fun sincronizarInterno() {
+        val remotos = api.obtenerProductos().map { it.aEntidad() }
+        require(remotos.all { it.id > 0 && it.nombre.isNotBlank() && it.precio > 0 }) {
+            "El servidor contiene productos inválidos"
+        }
+        val ids = remotos.map { it.id }.toSet()
+        db.withTransaction {
+            productoDao.listar().filter { it.id !in ids }.forEach {
+                productoDao.eliminarPorId(it.id)
+            }
+            remotos.forEach { productoDao.guardarRemoto(it) }
+        }
     }
 
-    suspend fun actualizarProducto(producto: Producto) {
-        productoDao.actualizar(producto)
+    suspend fun sincronizarProductos() = mutex.withLock { sincronizarInterno() }
+
+    suspend fun insertarProducto(producto: Producto) = mutex.withLock {
+        val remoto = api.crearProducto(producto.aRequest()).aEntidad()
+        productoDao.guardarRemoto(remoto)
     }
 
-    suspend fun eliminarProducto(producto: Producto) {
-        productoDao.eliminar(producto)
+    suspend fun actualizarProducto(producto: Producto) = mutex.withLock {
+        val remoto = api.actualizarProducto(producto.id.toString(), producto.aRequest()).aEntidad()
+        productoDao.guardarRemoto(remoto)
+    }
+
+    suspend fun eliminarProducto(producto: Producto) = mutex.withLock {
+        api.eliminarProducto(producto.id.toString())
+        productoDao.eliminarPorId(producto.id)
+    }
+
+    // Carga explícita de los productos de demostración; no repuebla al reiniciar.
+    suspend fun cargarCatalogoInicial() = mutex.withLock {
+        val existentes = api.obtenerProductos()
+        for (producto in catalogoInicial()) {
+            if (existentes.none { it.nombre == producto.nombre }) {
+                api.crearProducto(producto.aRequest())
+            }
+        }
+        sincronizarInterno()
     }
 
     // ---------- Favoritos (por usuario) ----------
@@ -84,9 +122,9 @@ class CafeteriaRepository(db: AppDatabase) {
                 )
             )
         }
-        if (productoDao.contar() == 0) {
-            productoDao.insertarTodos(
-                listOf(
+    }
+
+    private fun catalogoInicial(): List<Producto> = listOf(
                     Producto(nombre = "Tinto", descripcion = "Café colombiano, clásico y fuerte", precio = 2500, categoria = CATEGORIA_BEBIDAS, emoji = "☕"),
                     Producto(nombre = "Café americano", descripcion = "Espresso largo, intenso y suave", precio = 4000, categoria = CATEGORIA_BEBIDAS, emoji = "🫖"),
                     Producto(nombre = "Capuchino", descripcion = "Espresso con leche espumada", precio = 6500, categoria = CATEGORIA_BEBIDAS, emoji = "🥛"),
@@ -96,9 +134,6 @@ class CafeteriaRepository(db: AppDatabase) {
                     Producto(nombre = "Pan de bono", descripcion = "Caliente y esponjoso", precio = 3000, categoria = CATEGORIA_COMIDA, emoji = "🧀"),
                     Producto(nombre = "Sándwich de pollo", descripcion = "Pollo desmechado, queso y verduras", precio = 9000, categoria = CATEGORIA_COMIDA, emoji = "🥪")
                 )
-            )
-        }
-    }
 
     companion object {
         @Volatile
@@ -111,3 +146,4 @@ class CafeteriaRepository(db: AppDatabase) {
         }
     }
 }
+
