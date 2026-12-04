@@ -1,5 +1,7 @@
 package com.example.cafetal87.viewmodel
 
+import com.example.cafetal87.data.ClimaRepository
+import com.example.cafetal87.data.remote.ClimaActual
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cafetal87.data.CafeteriaRepository
@@ -17,9 +19,38 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
+sealed interface EstadoClima {
+    object Inicial : EstadoClima
+    object Cargando : EstadoClima
+    object Vacio : EstadoClima
+    object Error : EstadoClima
+    data class Disponible(val datos: ClimaActual) : EstadoClima
+}
+
 // Catálogo para el cliente: lista, búsqueda, filtro por categoría y favoritos (por usuario)
 @OptIn(ExperimentalCoroutinesApi::class)
 class MenuViewModel(private val repo: CafeteriaRepository) : ViewModel() {
+
+    private val climaRepo = ClimaRepository()
+    private val _clima = MutableStateFlow<EstadoClima>(EstadoClima.Inicial)
+    val clima = _clima.asStateFlow()
+
+    fun consultarClima() {
+        if (_clima.value == EstadoClima.Cargando) return
+        _clima.value = EstadoClima.Cargando
+        viewModelScope.launch {
+            try {
+                val datos = climaRepo.consultar()
+                _clima.value = if (datos?.temperatura == null || !datos.temperatura.isFinite()) {
+                    EstadoClima.Vacio
+                } else EstadoClima.Disponible(datos)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _clima.value = EstadoClima.Error
+            }
+        }
+    }
 
     private val _ocupado = MutableStateFlow(false)
     val ocupado = _ocupado.asStateFlow()

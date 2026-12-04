@@ -46,6 +46,7 @@ import com.example.cafetal87.ui.components.TarjetaPedido
 import com.example.cafetal87.ui.components.TarjetaProducto
 import com.example.cafetal87.ui.components.TituloSeccion
 import com.example.cafetal87.ui.components.comoPrecio
+import com.example.cafetal87.viewmodel.EstadoClima
 import com.example.cafetal87.viewmodel.LineaCarrito
 import com.example.cafetal87.viewmodel.MenuViewModel
 import com.example.cafetal87.viewmodel.PedidoViewModel
@@ -60,6 +61,8 @@ fun PantallaInicio(
     pedidoVm: PedidoViewModel,
     onIrAlMenu: () -> Unit
 ) {
+    val clima by menuVm.clima.collectAsState()
+    LaunchedEffect(Unit) { menuVm.consultarClima() }
     val favoritos by menuVm.favoritos.collectAsState()
     val cantidades by pedidoVm.cantidades.collectAsState()
 
@@ -68,6 +71,7 @@ fun PantallaInicio(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Banner(usuario.nombre.substringBefore(" "), onIrAlMenu) }
+        item { TarjetaClima(clima, menuVm::consultarClima, onIrAlMenu) }
         item { TituloSeccion("Tus favoritos ♥") }
         if (favoritos.isEmpty()) {
             item {
@@ -358,3 +362,45 @@ fun PantallaMisPedidos(usuario: Usuario, pedidoVm: PedidoViewModel) {
     }
 }
 
+
+
+@Composable
+private fun TarjetaClima(estado: EstadoClima, actualizar: () -> Unit, irMenu: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Clima en Pereira", style = MaterialTheme.typography.titleLarge)
+            when (estado) {
+                EstadoClima.Inicial, EstadoClima.Cargando -> {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text("Consultando el clima...")
+                }
+                EstadoClima.Vacio -> Text("No hay datos meteorológicos disponibles.")
+                EstadoClima.Error -> Text("No se pudo consultar el clima. Verifica Internet.", color = MaterialTheme.colorScheme.error)
+                is EstadoClima.Disponible -> {
+                    val t = estado.datos.temperatura ?: 0.0
+                    val condicion = when (estado.datos.codigo) {
+                        0 -> "Despejado"
+                        1, 2, 3 -> "Parcialmente nublado o nublado"
+                        45, 48 -> "Niebla"
+                        51, 53, 55, 56, 57 -> "Llovizna"
+                        61, 63, 65, 66, 67, 80, 81, 82 -> "Lluvia"
+                        71, 73, 75, 77, 85, 86 -> "Nieve"
+                        95, 96, 99 -> "Tormenta"
+                        else -> "Condición no disponible"
+                    }
+                    Text("${String.format(java.util.Locale.US, "%.1f", t)} °C · $condicion")
+                    Text(when {
+                        t < 18 -> "Te recomendamos un chocolate caliente."
+                        t < 25 -> "Te recomendamos un capuchino."
+                        else -> "Te recomendamos una bebida fría, si está disponible en el menú."
+                    })
+                    TextButton(onClick = irMenu) { Text("Consultar menú") }
+                }
+            }
+            TextButton(onClick = actualizar, enabled = estado != EstadoClima.Cargando && estado != EstadoClima.Inicial) {
+                Text(if (estado == EstadoClima.Error || estado == EstadoClima.Vacio) "Reintentar" else "Actualizar clima")
+            }
+            Text("Datos meteorológicos: Open-Meteo", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
