@@ -1,5 +1,12 @@
 package com.example.cafetal87.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import java.io.File
+import com.example.cafetal87.ui.components.FotoProducto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -122,6 +129,37 @@ fun PantallaProductosAdmin(
     val errorRed by vm.errorRed.collectAsState()
     LaunchedEffect(Unit) { vm.sincronizar() }
     var porEliminar by remember { mutableStateOf<Producto?>(null) }
+    val context = LocalContext.current
+    var fotoId by rememberSaveable { mutableStateOf(0) }
+    var fotoRuta by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorFoto by rememberSaveable { mutableStateOf<String?>(null) }
+    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { exito ->
+        val ruta = fotoRuta
+        if (exito && ruta != null && File(ruta).length() > 0 && fotoId > 0) {
+            vm.guardarFoto(fotoId, ruta)
+        } else {
+            ruta?.let { File(it).delete() }
+            errorFoto = "Captura cancelada o sin imagen. Puedes reintentar."
+        }
+        fotoRuta = null
+        fotoId = 0
+    }
+    fun tomarFoto(id: Int) {
+        errorFoto = null
+        try {
+            val carpeta = File(context.filesDir, "fotos_productos").apply { mkdirs() }
+            val archivo = File.createTempFile("producto_${id}_", ".jpg", carpeta)
+            fotoRuta = archivo.absolutePath
+            fotoId = id
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archivo)
+            camara.launch(uri)
+        } catch (e: Exception) {
+            fotoRuta?.let { File(it).delete() }
+            fotoRuta = null
+            fotoId = 0
+            errorFoto = "No se pudo abrir la cámara. Verifica que esté disponible."
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -129,6 +167,7 @@ fun PantallaProductosAdmin(
     ) {
         item { TituloSeccion("Administrar productos") }
         item {
+            errorFoto?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             errorRed?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             OutlinedButton(onClick = { vm.sincronizar() }, enabled = !ocupado) { Text("Actualizar catálogo") }
@@ -150,7 +189,7 @@ fun PantallaProductosAdmin(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            EmojiCirculo(producto.emoji, 48.dp)
+                            FotoProducto(producto, 48.dp)
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
@@ -170,6 +209,9 @@ fun PantallaProductosAdmin(
                                 enabled = !ocupado,
                                 onCheckedChange = { vm.alternarDisponible(producto) }
                             )
+                        }
+                        OutlinedButton(onClick = { tomarFoto(producto.id) }, enabled = !ocupado && fotoRuta == null) {
+                            Text(if (producto.fotoPath == null) "Tomar foto" else "Cambiar foto")
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { onEditar(producto.id) }, enabled = !ocupado) { Text("Editar") }

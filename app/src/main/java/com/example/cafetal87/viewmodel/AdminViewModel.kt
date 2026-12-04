@@ -39,6 +39,26 @@ class AdminViewModel(private val repo: CafeteriaRepository) : ViewModel() {
         }
     }
 
+    fun guardarFoto(id: Int, ruta: String) {
+        if (_ocupado.value) {
+            _errorRed.value = "Espera a que termine la operación y vuelve a tomar la foto."
+            return
+        }
+        _ocupado.value = true
+        _errorRed.value = null
+        viewModelScope.launch {
+            try {
+                repo.guardarFoto(id, ruta)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorRed.value = "No se pudo guardar la fotografía."
+            } finally {
+                _ocupado.value = false
+            }
+        }
+    }
+
     fun sincronizar() = ejecutarRed { repo.sincronizarProductos() }
 
     fun cargarCatalogoInicial() = ejecutarRed { repo.cargarCatalogoInicial() }

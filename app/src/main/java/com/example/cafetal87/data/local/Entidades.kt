@@ -26,7 +26,8 @@ data class Producto(
     val precio: Int,
     val categoria: String,
     val emoji: String,
-    val disponible: Boolean = true
+    val disponible: Boolean = true,
+    val fotoPath: String? = null
 )
 
 // Entidad 3: pedidos. Cada pedido pertenece a un usuario (relación 1 a muchos)
@@ -108,3 +109,4 @@ data class PedidoConDetalles(
     @Relation(parentColumn = "usuarioId", entityColumn = "id")
     val usuario: Usuario
 )
+

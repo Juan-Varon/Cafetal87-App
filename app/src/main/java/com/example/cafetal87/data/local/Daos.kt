@@ -27,6 +27,12 @@ interface ProductoDao {
     @Query("SELECT * FROM productos")
     suspend fun listar(): List<Producto>
 
+    @Query("SELECT * FROM productos WHERE id = :id LIMIT 1")
+    suspend fun buscarPorId(id: Int): Producto?
+
+    @Query("UPDATE productos SET fotoPath = :ruta WHERE id = :id")
+    suspend fun actualizarFoto(id: Int, ruta: String): Int
+
     @Upsert
     suspend fun guardarRemoto(producto: Producto)
 

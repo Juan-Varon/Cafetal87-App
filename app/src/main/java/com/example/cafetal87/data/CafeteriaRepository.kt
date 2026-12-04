@@ -45,7 +45,10 @@ class CafeteriaRepository(private val db: AppDatabase) {
             productoDao.listar().filter { it.id !in ids }.forEach {
                 productoDao.eliminarPorId(it.id)
             }
-            remotos.forEach { productoDao.guardarRemoto(it) }
+            remotos.forEach { remoto ->
+                val foto = productoDao.buscarPorId(remoto.id)?.fotoPath
+                productoDao.guardarRemoto(remoto.copy(fotoPath = foto))
+            }
         }
     }
 
@@ -58,7 +61,7 @@ class CafeteriaRepository(private val db: AppDatabase) {
 
     suspend fun actualizarProducto(producto: Producto) = mutex.withLock {
         val remoto = api.actualizarProducto(producto.id.toString(), producto.aRequest()).aEntidad()
-        productoDao.guardarRemoto(remoto)
+        productoDao.guardarRemoto(remoto.copy(fotoPath = productoDao.buscarPorId(producto.id)?.fotoPath))
     }
 
     suspend fun eliminarProducto(producto: Producto) = mutex.withLock {
@@ -75,6 +78,10 @@ class CafeteriaRepository(private val db: AppDatabase) {
             }
         }
         sincronizarInterno()
+    }
+
+    suspend fun guardarFoto(id: Int, ruta: String) = mutex.withLock {
+        require(productoDao.actualizarFoto(id, ruta) == 1) { "Producto no encontrado" }
     }
 
     // ---------- Favoritos (por usuario) ----------

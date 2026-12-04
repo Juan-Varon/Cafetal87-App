@@ -110,7 +110,7 @@ fun TarjetaProducto(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EmojiCirculo(producto.emoji)
+            FotoProducto(producto)
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
@@ -234,3 +234,4 @@ fun TarjetaPedido(
         }
     }
 }
+
